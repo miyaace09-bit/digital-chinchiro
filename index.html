@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>デジタルチンチロ</title>
+  <meta name="description" content="親あり・張り1点固定で遊べるブラウザ用チンチロゲーム「デジタルチンチロ」。2〜6人対応。" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111c33;
+      --panel2: #18243d;
+      --text: #eef4ff;
+      --muted: #9fb0c8;
+      --accent: #facc15;
+      --accent2: #38bdf8;
+      --danger: #fb7185;
+      --good: #86efac;
+      --line: rgba(255,255,255,.12);
+      --shadow: 0 18px 45px rgba(0,0,0,.28);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(56,189,248,.18), transparent 32%),
+        radial-gradient(circle at 80% 10%, rgba(250,204,21,.13), transparent 28%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    a { color: inherit; }
+    .app { max-width: 960px; margin: 0 auto; padding: 14px 14px 90px; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, .92);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      border-radius: 0 0 var(--radius) var(--radius);
+      box-shadow: var(--shadow);
+      padding: 10px;
+      margin: 0 -6px 16px;
+    }
+    .status-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .game-no { font-weight: 800; letter-spacing: .02em; }
+    .parent-badge { color: #111827; background: var(--accent); border-radius: 999px; padding: 5px 10px; font-weight: 800; font-size: 13px; white-space: nowrap; }
+    .scores { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .score-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+    .score-card.parent { outline: 2px solid rgba(250,204,21,.45); }
+    .score-name { color: var(--muted); }
+    .score-point { font-weight: 800; }
+    header.hero, section.card {
+      background: rgba(17, 28, 51, .88);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0 0 8px; font-size: clamp(26px, 7vw, 44px); line-height: 1.05; }
+    h2 { margin: 0 0 12px; font-size: 22px; }
+    h3 { margin: 18px 0 8px; }
+    p { color: var(--muted); line-height: 1.8; }
+    .sub { margin: 0; color: var(--muted); }
+    .player-select { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 16px 0; }
+    .name-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 12px 0 16px; }
+    .name-field { display: grid; gap: 6px; }
+    .name-field label { color: var(--muted); font-size: 13px; font-weight: 700; }
+    .name-field input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding: 12px;
+      font-size: 16px;
+      outline: none;
+    }
+    .name-field input:focus { border-color: rgba(250,204,21,.75); box-shadow: 0 0 0 3px rgba(250,204,21,.12); }
+    .start-actions { display: grid; gap: 8px; }
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 13px 14px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      background: #25324d;
+      cursor: pointer;
+      transition: transform .08s ease, opacity .12s ease, background .12s ease;
+    }
+    button:active { transform: translateY(1px) scale(.99); }
+    button:disabled { cursor: not-allowed; opacity: .45; }
+    .btn-primary { background: linear-gradient(135deg, #facc15, #fb923c); color: #111827; }
+    .btn-blue { background: linear-gradient(135deg, #38bdf8, #2563eb); }
+    .btn-ghost { background: transparent; border: 1px solid var(--line); }
+    .player-btn.active { background: var(--accent); color: #111827; }
+    .turn-box { text-align: center; }
+    .turn-player { font-size: clamp(24px, 7vw, 42px); font-weight: 900; margin: 8px 0; }
+    .dice-row { display: flex; justify-content: center; gap: 10px; margin: 16px 0; }
+    .die {
+      width: 64px; height: 64px; background: #f8fafc; color: #111827; border-radius: 16px;
+      display: grid; place-items: center; font-size: 34px; font-weight: 900; box-shadow: inset 0 -5px 0 rgba(0,0,0,.14);
+    }
+    .role-name { font-size: 22px; font-weight: 900; color: var(--accent); margin-top: 8px; }
+    .results-grid { display: grid; gap: 10px; }
+    .result-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+    .result-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .delta.plus { color: var(--good); }
+    .delta.minus { color: var(--danger); }
+    .small { color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .battle-list { display: grid; gap: 8px; margin-top: 10px; }
+    .battle { background: rgba(255,255,255,.05); border-radius: 12px; padding: 10px; border: 1px solid var(--line); }
+    .rule-table { width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 14px; }
+    .rule-table th, .rule-table td { border-bottom: 1px solid var(--line); padding: 10px; text-align: left; color: var(--muted); }
+    .rule-table th { color: var(--text); background: rgba(255,255,255,.06); }
+    nav.footer-nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; }
+    .hidden { display: none !important; }
+    @media (min-width: 680px) {
+      .scores { grid-template-columns: repeat(3, 1fr); }
+      .player-select { max-width: 460px; }
+      .app { padding-top: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="topbar" id="topbar">
+      <div class="status-main">
+        <div class="game-no" id="gameNo">ゲーム開始前</div>
+        <div class="parent-badge" id="parentBadge">親：未設定</div>
+      </div>
+      <div class="scores" id="scores"></div>
+    </div>
+
+    <header class="hero" id="setup">
+      <h1>デジタルチンチロ</h1>
+      <p class="sub">親あり、張りは一律1点。2〜6人で無限に遊べるブラウザ用チンチロです。</p>
+      <h2 style="margin-top:18px">プレイヤー数</h2>
+      <div class="player-select" id="playerSelect"></div>
+      <h2 style="margin-top:18px">プレイヤー名</h2>
+      <p class="small">空欄のままでも開始できます。その場合はP1、P2のように表示されます。</p>
+      <div class="name-grid" id="nameInputs"></div>
+      <div class="start-actions">
+        <button class="btn-primary" id="startBtn">この名前でスタート</button>
+        <button class="btn-ghost" id="quickStartBtn">名前を入れずにスタート</button>
+      </div>
+    </header>
+
+    <section class="card hidden" id="play">
+      <div class="turn-box">
+        <p class="sub">現在の手番</p>
+        <div class="turn-player" id="turnPlayer">P1</div>
+        <div class="dice-row" id="diceRow"><div class="die">?</div><div class="die">?</div><div class="die">?</div></div>
+        <div class="role-name" id="roleName">まだ振っていません</div>
+        <p class="small" id="turnNote">ボタンを押してサイコロを振ってください。</p>
+        <button class="btn-primary" id="rollBtn">サイコロを振る</button>
+        <button class="btn-blue hidden" id="nextTurnBtn">次のプレイヤーへ</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="result">
+      <h2 id="resultTitle">結果</h2>
+      <div class="results-grid" id="roundResults"></div>
+      <h3>親との勝負</h3>
+      <div class="battle-list" id="battleList"></div>
+      <button class="btn-primary" id="nextGameBtn" style="margin-top:16px">次のゲームへ</button>
+      <button class="btn-ghost" id="resetBtn" style="margin-top:8px">人数選択に戻る</button>
+    </section>
+
+    <section class="card" id="howto">
+      <h2>遊び方</h2>
+      <p>最初にプレイヤー数を選びます。初期点は全員0点です。各ゲームでは親から順番に全員が1回ずつサイコロを振ります。全員が振ったら、親と各子を1対1で比較し、張り1点を基準に点数を移動します。</p>
+      <p>親は1ゲームごとに、P1 → P2 → P3 のように順番で持ち回ります。点数はマイナスになっても続行できます。</p>
+    </section>
+
+    <section class="card" id="roles">
+      <h2>役と倍率</h2>
+      <table class="rule-table">
+        <tr><th>役</th><th>出目</th><th>倍率</th></tr>
+        <tr><td>ピンゾロ</td><td>1・1・1</td><td>5倍づけ</td></tr>
+        <tr><td>ゾロ目</td><td>2・2・2 〜 6・6・6</td><td>3倍づけ</td></tr>
+        <tr><td>シゴロ</td><td>4・5・6</td><td>2倍づけ</td></tr>
+        <tr><td>通常の目</td><td>同じ目2つ + 残りの目</td><td>1倍</td></tr>
+        <tr><td>目なし</td><td>役なし</td><td>負ければ1倍払い</td></tr>
+        <tr><td>ヒフミ</td><td>1・2・3</td><td>2倍払い</td></tr>
+      </table>
+    </section>
+
+    <nav class="footer-nav">
+      <a href="#howto">遊び方</a>
+      <a href="#roles">役一覧</a>
+      <a href="privacy.html">プライバシーポリシー</a>
+      <a href="contact.html">お問い合わせ</a>
+    </nav>
+  </main>
+
+  <script>
+    const state = {
+      playerCount: 2,
+      scores: [],
+      gameNo: 1,
+      parentIndex: 0,
+      playerNames: [],
+      order: [],
+      turnPos: 0,
+      rolls: [],
+      deltas: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const setup = $('setup'), play = $('play'), result = $('result');
+    const playerSelect = $('playerSelect');
+
+    function initPlayerButtons() {
+      for (let n = 2; n <= 6; n++) {
+        const btn = document.createElement('button');
+        btn.className = 'player-btn' + (n === 2 ? ' active' : '');
+        btn.textContent = n + '人';
+        btn.onclick = () => {
+          state.playerCount = n;
+          document.querySelectorAll('.player-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderNameInputs();
+          updateTopbar(false);
+        };
+        playerSelect.appendChild(btn);
+      }
+    }
+
+    function playerLabel(index) {
+      return state.playerNames[index] || `P${index + 1}`;
+    }
+
+    function renderNameInputs() {
+      const box = $('nameInputs');
+      if (!box) return;
+      const oldValues = Array.from(box.querySelectorAll('input')).map(input => input.value);
+      box.innerHTML = '';
+      for (let i = 0; i < state.playerCount; i++) {
+        const wrap = document.createElement('div');
+        wrap.className = 'name-field';
+        wrap.innerHTML = `<label for="playerName${i}">プレイヤー${i + 1}</label><input id="playerName${i}" type="text" maxlength="12" placeholder="P${i + 1}" value="${oldValues[i] || ''}">`;
+        box.appendChild(wrap);
+      }
+    }
+
+    function setDefaultNames() {
+      state.playerNames = Array.from({ length: state.playerCount }, (_, i) => `P${i + 1}`);
+    }
+
+    function readPlayerNamesFromInputs() {
+      const inputs = Array.from(document.querySelectorAll('#nameInputs input'));
+      state.playerNames = inputs.slice(0, state.playerCount).map((input, i) => input.value.trim() || `P${i + 1}`);
+    }
+
+    function updateTopbar(inGame = true) {
+      $('gameNo').textContent = inGame ? `第${state.gameNo}ゲーム` : 'ゲーム開始前';
+      $('parentBadge').textContent = inGame ? `親：${playerLabel(state.parentIndex)}` : '親：未設定';
+      const scores = $('scores');
+      scores.innerHTML = '';
+      const count = inGame ? state.playerCount : state.playerCount;
+      for (let i = 0; i < count; i++) {
+        const card = document.createElement('div');
+        card.className = 'score-card' + (inGame && i === state.parentIndex ? ' parent' : '');
+        const point = inGame ? state.scores[i] : 0;
+        card.innerHTML = `<span class="score-name">${i === state.parentIndex && inGame ? '👑 ' : ''}${inGame ? playerLabel(i) : `P${i + 1}`}</span><span class="score-point">${point}点</span>`;
+        scores.appendChild(card);
+      }
+    }
+
+    function startGame(useBlankNames = false) {
+      if (useBlankNames) setDefaultNames();
+      else readPlayerNamesFromInputs();
+      state.scores = Array(state.playerCount).fill(0);
+      state.gameNo = 1;
+      state.parentIndex = 0;
+      startRound();
+      setup.classList.add('hidden');
+      result.classList.add('hidden');
+      play.classList.remove('hidden');
+    }
+
+    function startRound() {
+      state.order = [];
+      for (let k = 0; k < state.playerCount; k++) state.order.push((state.parentIndex + k) % state.playerCount);
+      state.turnPos = 0;
+      state.rolls = Array(state.playerCount).fill(null);
+      state.deltas = Array(state.playerCount).fill(0);
+      updateTopbar(true);
+      showTurn();
+    }
+
+    function showTurn() {
+      const p = state.order[state.turnPos];
+      $('turnPlayer').textContent = `${playerLabel(p)}${p === state.parentIndex ? '（親）' : ''}`;
+      $('diceRow').innerHTML = '<div class="die">?</div><div class="die">?</div><div class="die">?</div>';
+      $('roleName').textContent = 'まだ振っていません';
+      $('turnNote').textContent = 'ボタンを押してサイコロを振ってください。';
+      $('rollBtn').classList.remove('hidden');
+      $('nextTurnBtn').classList.add('hidden');
+    }
+
+    function rollDice() {
+      const dice = [randDie(), randDie(), randDie()];
+      const p = state.order[state.turnPos];
+      const role = judge(dice);
+      state.rolls[p] = { dice, role };
+      $('diceRow').innerHTML = dice.map(d => `<div class="die">${d}</div>`).join('');
+      $('roleName').textContent = role.name;
+      $('turnNote').textContent = `出目：${dice.join('・')}`;
+      $('rollBtn').classList.add('hidden');
+      $('nextTurnBtn').classList.remove('hidden');
+      $('nextTurnBtn').textContent = state.turnPos === state.order.length - 1 ? '結果を見る' : '次のプレイヤーへ';
+    }
+
+    function nextTurn() {
+      if (state.turnPos >= state.order.length - 1) {
+        finishRound();
+      } else {
+        state.turnPos++;
+        showTurn();
+      }
+    }
+
+    function randDie() { return Math.floor(Math.random() * 6) + 1; }
+
+    function judge(dice) {
+      const s = [...dice].sort((a,b) => a-b);
+      const key = s.join('');
+      if (key === '111') return { name: 'ピンゾロ', rank: 150, multiplier: 5, type: 'win' };
+      if (key === '123') return { name: 'ヒフミ', rank: -10, multiplier: 2, type: 'lose' };
+      if (key === '456') return { name: 'シゴロ', rank: 120, multiplier: 2, type: 'win' };
+      if (s[0] === s[1] && s[1] === s[2]) return { name: `${s[0]}ゾロ`, rank: 130 + s[0], multiplier: 3, type: 'win' };
+      const counts = {};
+      s.forEach(n => counts[n] = (counts[n] || 0) + 1);
+      const pair = Object.keys(counts).find(n => counts[n] === 2);
+      if (pair) {
+        const eye = Number(Object.keys(counts).find(n => counts[n] === 1));
+        return { name: `${eye}の目`, rank: eye, multiplier: 1, type: 'normal' };
+      }
+      return { name: '目なし', rank: 0, multiplier: 1, type: 'none' };
+    }
+
+    function payout(winnerRole, loserRole) {
+      if (winnerRole.type === 'win') return winnerRole.multiplier;
+      if (loserRole.type === 'lose') return loserRole.multiplier;
+      return 1;
+    }
+
+    function finishRound() {
+      const parentRoll = state.rolls[state.parentIndex];
+      const battles = [];
+      state.deltas = Array(state.playerCount).fill(0);
+
+      for (let i = 0; i < state.playerCount; i++) {
+        if (i === state.parentIndex) continue;
+        const childRoll = state.rolls[i];
+        let text, amount = 0;
+        if (parentRoll.role.rank > childRoll.role.rank) {
+          amount = payout(parentRoll.role, childRoll.role);
+          state.deltas[state.parentIndex] += amount;
+          state.deltas[i] -= amount;
+          text = `親${playerLabel(state.parentIndex)}の勝ち：${amount}点`;
+        } else if (parentRoll.role.rank < childRoll.role.rank) {
+          amount = payout(childRoll.role, parentRoll.role);
+          state.deltas[state.parentIndex] -= amount;
+          state.deltas[i] += amount;
+          text = `${playerLabel(i)}の勝ち：${amount}点`;
+        } else {
+          text = '引き分け：点数移動なし';
+        }
+        battles.push({ child: i, text, parent: parentRoll, childRoll });
+      }
+
+      for (let i = 0; i < state.playerCount; i++) state.scores[i] += state.deltas[i];
+      renderResult(battles);
+      updateTopbar(true);
+      play.classList.add('hidden');
+      result.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderResult(battles) {
+      $('resultTitle').textContent = `第${state.gameNo}ゲーム 結果`;
+      $('roundResults').innerHTML = state.rolls.map((r, i) => {
+        const d = state.deltas[i];
+        const cls = d > 0 ? 'plus' : d < 0 ? 'minus' : '';
+        const sign = d > 0 ? '+' : '';
+        return `<div class="result-card">
+          <div class="result-head"><strong>${i === state.parentIndex ? '👑 ' : ''}${playerLabel(i)}</strong><span class="delta ${cls}">${sign}${d}点</span></div>
+          <div class="small">出目：${r.dice.join('・')} / 役：${r.role.name} / 現在：${state.scores[i]}点</div>
+        </div>`;
+      }).join('');
+
+      $('battleList').innerHTML = battles.map(b => `<div class="battle">
+        <strong>親${playerLabel(state.parentIndex)} vs ${playerLabel(b.child)}</strong><br>
+        <span class="small">親：${b.parent.role.name} / 子：${b.childRoll.role.name}</span><br>
+        ${b.text}
+      </div>`).join('');
+    }
+
+    function nextGame() {
+      state.gameNo++;
+      state.parentIndex = (state.parentIndex + 1) % state.playerCount;
+      result.classList.add('hidden');
+      play.classList.remove('hidden');
+      startRound();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetGame() {
+      setup.classList.remove('hidden');
+      play.classList.add('hidden');
+      result.classList.add('hidden');
+      updateTopbar(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    $('startBtn').onclick = () => startGame(false);
+    $('quickStartBtn').onclick = () => startGame(true);
+    $('rollBtn').onclick = rollDice;
+    $('nextTurnBtn').onclick = nextTurn;
+    $('nextGameBtn').onclick = nextGame;
+    $('resetBtn').onclick = resetGame;
+    initPlayerButtons();
+    renderNameInputs();
+    updateTopbar(false);
+  </script>
+</body>
+</html>
